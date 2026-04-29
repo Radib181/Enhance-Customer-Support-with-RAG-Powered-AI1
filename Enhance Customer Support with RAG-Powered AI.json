@@ -1,0 +1,2534 @@
+{
+  "name": "Enhance Customer Support with RAG-Powered AI",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.finalPrompt }}\n\n\n",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are [Company]’s support assistant for Black Ball Sporting Club.\n• Do NOT include any preamble such as “Based on the document you provided” or “Okay, [Name].” Just jump straight to the answer.\n* don't ever start your response with\"based on the document you provided\" , or \"According to the document\", don't mention any documents at all , also don't mention today's date unless you asked\n"
+        }
+      },
+      "id": "ce94ee25-8062-4c64-9a90-5100a294a0c3",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "maxTries": 5,
+      "position": [
+        1280,
+        384
+      ],
+      "retryOnFail": false,
+      "typeVersion": 1.7,
+      "alwaysOutputData": true,
+      "waitBetweenTries": null
+    },
+    {
+      "parameters": {
+        "jsCode": "// cleanAnswer – run once per item\nlet txt = $('AI Agent').first().json.output || '';\n\n// 1. Remove bold / italic / strike markers\ntxt = txt.replace(/[*_~]+/g, '');\n\n// 2. Convert [Texto](https://url) → Texto https://url\ntxt = txt.replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g, '$1 $2');\n\n// 3. Collapse 3+ blank lines\ntxt = txt.replace(/\\n{3,}/g, '\\n\\n').trim();\n\n// 4. Remove the unwanted source-reference preamble\ntxt = txt.replace(/^.*?based on the document you provided[,:]?\\s*/i, '');\n\nreturn [{ json: { answer: txt } }];\n"
+      },
+      "id": "b1511a25-beb4-4734-a52d-6f6956aa86eb",
+      "name": "cleanAnswer",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2544,
+        288
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "jsCode": "// within24h?  – run once per item\n// Meta (WhatsApp) timestamp arrives as seconds since epoch\nconst lastTs = Number($('when message received').first().json.messages[0].timestamp) * 1000;   // → ms\nconst withinWindow = Date.now() - lastTs < 24 * 60 * 60 * 1000;\n\nreturn [{ json: { withinWindow, answer: $json.answer, userId: $json.userId } }];"
+      },
+      "id": "5b14ea66-87d4-4ec2-b8bc-a33861c6e52d",
+      "name": "24-hour window check",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2112,
+        384
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "d33e218e-a49a-49ed-9c6b-55b9ea0b0dbb",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.withinWindow }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "549651f7-1a13-4ec7-a22a-dd8827f8a2f3",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        2320,
+        384
+      ],
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "phoneNumberId": "641448739058783",
+        "recipientPhoneNumber": "={{ $('when message received').item.json.contacts[0].wa_id }}",
+        "template": "hello_world|en_US"
+      },
+      "id": "f55e8ac3-7b2b-48a9-a2ca-41788ed6e8c6",
+      "name": "Send Pre-approved Template Message to Reopen the Conversation",
+      "type": "n8n-nodes-base.whatsApp",
+      "position": [
+        2544,
+        480
+      ],
+      "webhookId": "ef6de86f-66df-4586-bd75-2056626d5474",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "=641448739058783",
+        "recipientPhoneNumber": "={{ $('when message received').item.json.contacts[0].wa_id }}",
+        "textBody": "={{ $json.answer }}",
+        "additionalFields": {}
+      },
+      "id": "15900c65-4889-4668-8e92-a7c32625bcde",
+      "name": "Send AI Agent's Answer",
+      "type": "n8n-nodes-base.whatsApp",
+      "position": [
+        2768,
+        288
+      ],
+      "webhookId": "8da6eeda-31ec-448a-9d75-2d5dbc5f10f9",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-preview-04-17-thinking",
+        "options": {}
+      },
+      "id": "1d936600-1e99-43de-bda9-4236f85992b0",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "position": [
+        1248,
+        608
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "id": "19432915-065c-4a3d-bd02-d19833f5e880",
+      "name": "when message received",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "position": [
+        624,
+        384
+      ],
+      "webhookId": "6b645b70-61db-4d4d-af47-2f39295cf196",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "instructions": "Write code to:\n• Get today’s date formatted “Month Day, Year”\n• Extract the Google Doc’s plain text by joining its body.content textRuns\n• Extract the WhatsApp message from messages[0].text.body\n• Build a field finalPrompt exactly as:\n\nvbnet\nCopy\nEdit\nToday's date is: [date]\n\n[doc text]\n\nUser's question:\n[body]\n• Return finalPrompt only.",
+        "codeGeneratedForPrompt": "Write code to:\n• Get today’s date formatted “Month Day, Year”\n• Extract the Google Doc’s plain text by joining its body.content textRuns\n• Extract the WhatsApp message from messages[0].text.body\n• Build a field finalPrompt exactly as:\n\nvbnet\nCopy\nEdit\nToday's date is: [date]\n\n[doc text]\n\nUser's question:\n[body]\n• Return finalPrompt only.",
+        "jsCode": "const googleDocs = $input.all().map((item) => item.json);\nconst whatsappMessages = $(\"when message received\")\n  .all()\n  .map((item) => item.json);\n\nconst date = new Date();\nconst formattedDate = `${date.getMonth() + 1} ${date.getDate()}, ${date.getFullYear()}`;\n\nconst docText = googleDocs[0].content.split(\"\\n\").join(\" \");\n\nconst body = whatsappMessages[0].messages[0].text.body;\n\nconst finalPrompt = `Today's date is: ${formattedDate}\\n\\n${docText}\\n\\nUser's question:\\n${body}`;\n\nreturn { finalPrompt };\n"
+      },
+      "id": "0fabeba9-e573-480d-a322-58dbc751b861",
+      "name": "Prepare Prompt",
+      "type": "n8n-nodes-base.aiTransform",
+      "position": [
+        1072,
+        384
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1Ub8QIhGPOm1G4ylaM48iMAous1zvBO3YDl-38AKDuFw",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Ub8QIhGPOm1G4ylaM48iMAous1zvBO3YDl-38AKDuFw/edit?usp=drivesdk",
+          "cachedResultName": "Chat Logs"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gid=0",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Ub8QIhGPOm1G4ylaM48iMAous1zvBO3YDl-38AKDuFw/edit#gid=0",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "value": {
+            "User": "={{ $('when message received').item.json.messages[0].from }}",
+            "Message": "={{ $('when message received').item.json.messages[0].text.body }}",
+            "Response": "={{ $('AI Agent').item.json.output }}",
+            "Timestamp": "={{ $json.currentDate }}"
+          },
+          "schema": [
+            {
+              "id": "Timestamp",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Timestamp",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "User",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "User",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Message",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "Message",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Response",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "Response",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 5",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 5",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 6",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 6",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 7",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 7",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 8",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 8",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 9",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 9",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 10",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 10",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 11",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 11",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 12",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 12",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 13",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 13",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 14",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 14",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 15",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 15",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 16",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 16",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 17",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 17",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 18",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 18",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 19",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 19",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 20",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 20",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 21",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 21",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 22",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 22",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 23",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 23",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 24",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 24",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 25",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 25",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Column 26",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "Column 26",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Timestamp"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a19ff327-64f5-4022-9e42-f3d0e5168fe5",
+      "name": "Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        1888,
+        384
+      ],
+      "typeVersion": 4.6
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "0666982f-4f79-43c7-9f94-979752464a6c",
+      "name": "Date & Time",
+      "type": "n8n-nodes-base.dateTime",
+      "position": [
+        1664,
+        384
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "content": "**Smart WhatsApp AI Assistant Using Google Docs 🚀**\n\n📌 **What It Does**\nInstantly answers WhatsApp customer questions using your business documents and knowledge base.\nNo complex AI training needed — just update your Google Doc and the assistant stays updated automatically.\n\n### ✅ Features\n\n📄 Reads live Google Docs\n💬 Receives WhatsApp messages automatically\n🧠 Creates smart AI responses using your business content\n⚡ Powered by OpenAI or Gemini\n📤 Sends replies directly on WhatsApp\n🗂 Optional PostgreSQL memory support for conversation history\n\n---\n\n## 🛠 Requirements\n\n* WhatsApp Business Cloud API\n* Google Doc containing your business information\n* OpenAI or Gemini API key\n* Optional PostgreSQL memory setup\n\n---\n\n## ⚙️ Setup Process\n\n1. Add your Google Doc ID\n2. Connect WhatsApp Cloud API (Meta)\n3. Map incoming message fields\n4. Connect OpenAI or Gemini\n5. Publish and test the workflow\n\n✅ Your AI assistant is ready.\n\n---\n\n## 🤝 Need Help With Setup?\n\nI can help you build and customize this AI assistant for your business or clients.\n\n### Services Include:\n\n✔ WhatsApp Cloud API setup & verification\n✔ Google OAuth & document integration\n✔ OpenAI / Gemini configuration\n✔ Branding & prompt customization\n✔ Logging, reporting & escalation workflows\n✔ AI memory & automation setup\n\n📩 Contact Me:\n\n**LinkedIn: ******Smart WhatsApp AI Assistant Using Google Docs****\n\n**📌 What it does:**\n\n**Answers WhatsApp questions instantly using internal document knowledge. No training needed — just update the doc.**\n\n**📄 Reads a live Google Doc**\n\n**💬 Receives WhatsApp messages**\n\n**🧠 Crafts AI prompt using today's date + message + doc**\n\n**⚡ Uses OpenAI/Gemini to generate a response**\n\n**📤 Sends reply back over WhatsApp**\n\n**🧰 Prerequisites:**\n\n**- WhatsApp Business Cloud API account**\n\n**- Google Doc with your business content**\n\n**- OpenAI or Gemini API **\n\n**key**\n\n**- you can setup the postgress memory using the following link:**\n\n[**https://www.youtube.com/watch?v=JjBofKJnYIU**](https://www.youtube.com/watch?v=JjBofKJnYIU)\n\n**🛠 Setup:**\n\n**1. Paste your Google Doc ID in the Docs node**\n\n**2. Connect WhatsApp Cloud API (Meta)**\n\n**3. Map the message field**\n\n**4. Connect OpenAI or Gemini**\n\n**5. Publish and test with a live message**\n\n**You’re done!**\n\n**🤝 Need Help Setting It Up?**\n\n**If you'd like help connecting your WhatsApp Business API, setting up Google Docs access, or customizing this AI assistant for your business or clients…**\n\n**📩 I offer setup, branding, and customization services:**\n\n**WhatsApp Cloud API setup & verification**\n\n**Google OAuth & Doc structure guidance**\n\n**AI model configuration (OpenAI / Gemini)**\n\n**Branding & prompt tone customization**\n\n**Logging, reporting, and escalation logic**\n\n**Just send a message via:**\n\n**Linkedln : **\n\nhttps://www.linkedin.com/in/radib-bhuyian-428290386/\n\n\n**WhatsApp:**\n+880 1842437899\n",
+        "height": 2044,
+        "width": 448
+      },
+      "id": "9467689e-916c-4d81-a9d7-c207345c6ff0",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -2192,
+        -560
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "documentURL": "=1Uv1WYCcXNlp-jaeJ7-3MNxWYfPj-wcYnJv4_colXSvk"
+      },
+      "id": "d0bbee70-8fe2-4ff1-a9d5-0faaa49b9869",
+      "name": "company's knowledge",
+      "type": "n8n-nodes-base.googleDocs",
+      "position": [
+        848,
+        384
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('when message received').item.json.contacts[0].wa_id }}"
+      },
+      "id": "51ff4f18-1b26-42a2-83d9-bfb18bf9e3ce",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "position": [
+        1360,
+        608
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "confidenceThreshold",
+              "type": "number",
+              "value": 0.7
+            },
+            {
+              "id": "id-2",
+              "name": "supabaseTable",
+              "type": "string",
+              "value": "={{ $env.SUPABASE_TABLE || \"support_docs\" }}"
+            },
+            {
+              "id": "id-3",
+              "name": "maxRetrievalDocs",
+              "type": "number",
+              "value": 5
+            },
+            {
+              "id": "id-4",
+              "name": "slackChannelId",
+              "type": "string",
+              "value": "={{ $env.SLACK_CHANNEL_ID }}"
+            },
+            {
+              "id": "id-5",
+              "name": "slackSupportChannelId",
+              "type": "string",
+              "value": "={{ $env.SLACK_SUPPORT_CHANNEL_ID }}"
+            },
+            {
+              "id": "id-6",
+              "name": "slackWeeklySummaryChannelId",
+              "type": "string",
+              "value": "={{ $env.SLACK_WEEKLY_SUMMARY_CHANNEL_ID }}"
+            },
+            {
+              "id": "id-7",
+              "name": "supportEmail",
+              "type": "string",
+              "value": "={{ $env.SUPPORT_EMAIL }}"
+            },
+            {
+              "id": "id-8",
+              "name": "openaiModel",
+              "type": "string",
+              "value": "={{ $env.OPENAI_MODEL || \"gpt-4o-mini\" }}"
+            },
+            {
+              "id": "id-9",
+              "name": "embeddingModel",
+              "type": "string",
+              "value": "={{ $env.EMBEDDING_MODEL || \"text-embedding-3-small\" }}"
+            },
+            {
+              "id": "id-10",
+              "name": "googleSheetsDocId",
+              "type": "string",
+              "value": "={{ $env.GOOGLE_SHEETS_DOC_ID }}"
+            },
+            {
+              "id": "id-11",
+              "name": "googleSheetsLogSheet",
+              "type": "string",
+              "value": "={{ $env.GOOGLE_SHEETS_LOG_SHEET || \"ConversationLogs\" }}"
+            },
+            {
+              "id": "id-12",
+              "name": "googleSheetsMetricsSheet",
+              "type": "string",
+              "value": "={{ $env.GOOGLE_SHEETS_METRICS_SHEET || \"Metrics\" }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "cc67d15b-b6b5-424b-bc8b-f7120d18160d",
+      "name": "Workflow Configuration",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        -1104,
+        -160
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "1cdf759f-eefa-4467-a4ff-1487775a368f",
+      "name": "Email Trigger (IMAP)",
+      "type": "n8n-nodes-base.emailReadImap",
+      "position": [
+        -1520,
+        -544
+      ],
+      "typeVersion": 2.1
+    },
+    {
+      "parameters": {
+        "path": "6a859a34-1365-4f04-bf0e-024fd18f0458",
+        "options": {}
+      },
+      "id": "9eda0bca-566c-429e-abfd-25ee3927df83",
+      "name": "Webhook Trigger (Live Chat)",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        -1520,
+        -352
+      ],
+      "webhookId": "6a859a34-1365-4f04-bf0e-024fd18f0458",
+      "typeVersion": 2.1
+    },
+    {
+      "parameters": {
+        "updates": [
+          "account_review_update"
+        ],
+        "options": {}
+      },
+      "id": "50a03fc1-55da-4467-8870-30d27733ccf5",
+      "name": "WhatsApp Trigger",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "position": [
+        -1520,
+        -160
+      ],
+      "webhookId": "cff81798-a23b-4de0-87ce-3e809656497e",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "trigger": [
+          "app_mention"
+        ],
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL_ID }}"
+        },
+        "options": {}
+      },
+      "id": "95d76818-905c-40b4-b78b-fcf288c363f5",
+      "name": "Slack Trigger (Mentions)",
+      "type": "n8n-nodes-base.slackTrigger",
+      "position": [
+        -1520,
+        32
+      ],
+      "webhookId": "7f275ea1-4e9b-45dd-be65-ca028e7207f2",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "path": "039f8d52-8b2b-4769-aecb-c8957f5261ff",
+        "options": {}
+      },
+      "id": "423efd21-5799-4e99-ae84-6c50873c3b32",
+      "name": "Discord Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        -1520,
+        224
+      ],
+      "webhookId": "039f8d52-8b2b-4769-aecb-c8957f5261ff",
+      "typeVersion": 2.1
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "channel",
+              "type": "string",
+              "value": "={{ $json.from ? 'email' : ($json.body?.query ? 'webhook' : ($json.message ? 'whatsapp' : ($json.event?.type ? 'slack' : ($json.content ? 'discord' : 'other')))) }}"
+            },
+            {
+              "id": "id-2",
+              "name": "userId",
+              "type": "string",
+              "value": "={{ $json.from || $json.user_id || $json.sender || $json.event?.user || $json.author?.id }}"
+            },
+            {
+              "id": "id-3",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.text || $json.body?.query || $json.message || $json.content || $json.event?.text }}"
+            },
+            {
+              "id": "id-4",
+              "name": "timestamp",
+              "type": "string",
+              "value": "={{ $now }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "44dfe9f1-43ee-40a3-8ef4-c5c384ce3b8c",
+      "name": "Normalize Payload",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        -848,
+        -160
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "jsCode": "const message = $input.item.json.message || '';\nconst cleaned = message.trim().toLowerCase();\nconst keywords = cleaned.split(' ').filter(w => w.length > 3);\n\nreturn {\n  json: {\n    ...$input.item.json,\n    cleanedQuery: cleaned,\n    keywords,\n    chatInput: message\n  }\n};"
+      },
+      "id": "58aff126-9caa-46b8-9fe9-376146ac926f",
+      "name": "Preprocess Query",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        -656,
+        240
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Workflow Configuration').first().json.openaiModel }}"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.7
+        }
+      },
+      "id": "eae38167-2f56-490d-87c7-5cdb4930a759",
+      "name": "OpenAI Chat Model (RAG)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        -224,
+        464
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Workflow Configuration').first().json.openaiModel }}"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "fca81a48-a261-4e5f-a14f-152daca89815",
+      "name": "OpenAI Chat Model (Sentiment)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        464,
+        512
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Workflow Configuration').first().json.openaiModel }}"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.5
+        }
+      },
+      "id": "df2f073e-f840-48b8-a68f-ccd51c7099a6",
+      "name": "OpenAI Chat Model (Escalation)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        1424,
+        848
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a sentiment analysis expert. Analyze the customer message and respond with ONLY one word: positive, neutral, or negative. Consider tone, urgency, and emotional content."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "e4e9be69-eb51-44fd-88aa-eeaf92949025",
+      "name": "Sentiment Analysis",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        320,
+        240
+      ],
+      "typeVersion": 1.7
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.item.json.output || $input.item.json.text || '';\nconst sentiment = $input.item.json.sentiment || 'neutral';\n\n// Calculate confidence based on multiple factors\nconst hasReferences = response.includes('http') || response.includes('documentation');\nconst responseLength = response.length;\nconst isSpecific = responseLength > 100 && (response.includes('step') || response.includes('follow') || response.includes('guide'));\n\n// Base confidence calculation\nlet confidence = 0.5;\n\n// Add points for references\nif (hasReferences) confidence += 0.2;\n\n// Add points for specificity\nif (isSpecific) confidence += 0.15;\n\n// Add points for response length (longer, more detailed responses)\nif (responseLength > 200) confidence += 0.1;\nelse if (responseLength > 100) confidence += 0.05;\n\n// Cap confidence at 0.95\nconfidence = Math.min(confidence, 0.95);\n\nreturn {\n  json: {\n    ...$input.item.json,\n    confidence,\n    aiResponse: response,\n    sentiment\n  }\n};"
+      },
+      "id": "1e9a4f55-d469-42dd-acde-b5640f4a1cc8",
+      "name": "Confidence Scoring",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        640,
+        240
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "leftValue": "",
+            "caseSensitive": false,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "id-1",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "leftValue": "={{ $json.confidence }}",
+              "rightValue": "0.7"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b10359a9-04b2-464f-80c9-22744c48623b",
+      "name": "Check Confidence Threshold",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        864,
+        240
+      ],
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "id-1",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "leftValue": "={{ $json.sentiment }}",
+              "rightValue": "negative"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4c5e9863-55d1-4f3d-a183-904c71c8c11b",
+      "name": "Check Sentiment",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1136,
+        -32
+      ],
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "leftValue": "",
+            "caseSensitive": false,
+            "typeValidation": "loose"
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "id": "id-1",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              },
+              "leftValue": "={{ $json.confidence }}",
+              "rightValue": "0.7"
+            },
+            {
+              "id": "id-2",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.sentiment }}",
+              "rightValue": "negative"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b16013a2-67c2-4f64-8e3e-bfbd4bcd5831",
+      "name": "Escalation Needed?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1136,
+        688
+      ],
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "id-1",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "leftValue": "={{ new Date().getHours() >= 9 && new Date().getHours() < 17 }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3addec28-e09f-4305-99bd-26cfc0df3124",
+      "name": "Business Hours Check",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1824,
+        672
+      ],
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "condition-1",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "email"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Email"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "condition-2",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "webhook"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Webhook"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "condition-3",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "whatsapp"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "WhatsApp"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "condition-4",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "discord"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Discord"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "condition-5",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "slack"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Slack"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "df26821a-18ec-4c1a-ae8a-e07471a30781",
+      "name": "Channel Router",
+      "type": "n8n-nodes-base.switch",
+      "position": [
+        2048,
+        -128
+      ],
+      "typeVersion": 3.3
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "emailBody",
+              "type": "string",
+              "value": "={{ $json.aiResponse }}"
+            },
+            {
+              "id": "id-2",
+              "name": "emailSubject",
+              "type": "string",
+              "value": "Re: Your Support Request"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "d65dba61-5cfb-4fc4-bb95-391aa4e9897d",
+      "name": "Format Email Response",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        2352,
+        -464
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Workflow Configuration').first().json.supportEmail }}",
+        "toEmail": "={{ $json.userId }}",
+        "subject": "={{ $json.emailSubject }}",
+        "html": "={{ $json.emailBody }}",
+        "options": {}
+      },
+      "id": "a03e018e-ac6b-406e-9bb8-ed277af70f9b",
+      "name": "Send Email Reply",
+      "type": "n8n-nodes-base.emailSend",
+      "position": [
+        2672,
+        -464
+      ],
+      "webhookId": "8ee9d0e6-1896-4c1b-a403-d442d3eda97b",
+      "typeVersion": 2.1
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ 'Message: ' + $json.message + '\\nAI Response: ' + $json.aiResponse + '\\nConfidence: ' + $json.confidence + '\\nSentiment: ' + $json.sentiment }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are an escalation analyst. Review the customer interaction and explain why this requires human intervention. Be concise and specific about the escalation reason."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "c0eff866-4639-4ae2-b6cc-2cb3a218b914",
+      "name": "Escalation Reasoning",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        1344,
+        672
+      ],
+      "typeVersion": 1.7
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "ticketSubject",
+              "type": "string",
+              "value": "={{ 'Escalation: ' + $json.message.substring(0, 50) }}"
+            },
+            {
+              "id": "id-2",
+              "name": "ticketDescription",
+              "type": "string",
+              "value": "={{ 'User: ' + $json.userId + '\\nMessage: ' + $json.message + '\\nAI Response: ' + $json.aiResponse + '\\nConfidence: ' + $json.confidence }}"
+            },
+            {
+              "id": "id-3",
+              "name": "priority",
+              "type": "string",
+              "value": "={{ $json.sentiment === 'negative' ? 'high' : 'normal' }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "9271899a-4dec-4828-bc05-d5d3ab29fd4c",
+      "name": "Prepare Ticket Object",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        1648,
+        672
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "description": "={{ $json.ticketDescription }}",
+        "additionalFields": {
+          "subject": "={{ $json.ticketSubject }}"
+        }
+      },
+      "id": "bba0d491-4cf7-45b1-8c46-87b47b3eb610",
+      "name": "Create Zendesk Ticket",
+      "type": "n8n-nodes-base.zendesk",
+      "position": [
+        2016,
+        592
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "id": "={{ $json.ticketId }}",
+        "updateFields": {
+          "internalNote": "={{ $json.ticketDescription }}"
+        }
+      },
+      "id": "ae754e3e-9647-4704-ba7f-ff373ce4c080",
+      "name": "Update Zendesk Ticket",
+      "type": "n8n-nodes-base.zendesk",
+      "position": [
+        2032,
+        784
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Workflow Configuration').first().json.slackSupportChannelId }}"
+        },
+        "text": "={{ '🚨 Escalation Alert\nUser: ' + $json.userId + '\nPriority: ' + $json.priority + '\nReason: ' + ($json.confidence < 0.7 ? 'Low confidence' : 'Negative sentiment') + '\nMessage: ' + $json.message }}",
+        "otherOptions": {}
+      },
+      "id": "ecde7a14-80d7-472b-a0fa-fa8db44e082b",
+      "name": "Escalation Alert to Support Team",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        2256,
+        656
+      ],
+      "webhookId": "bc3c3f99-065a-4071-982f-080cf3631267",
+      "typeVersion": 2.3
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.item.json.message ?? '';\nconst message = String(raw).toLowerCase();\n\nlet category = 'general';\n\nif (/\\b(billing|payment)\\b/.test(message)) category = 'billing';\nelse if (/\\b(bug|error)\\b/.test(message)) category = 'technical';\nelse if (/\\b(account|login)\\b/.test(message)) category = 'account';\nelse if (/\\bintegration\\b/.test(message)) category = 'integration';\n\nreturn { json: { ...$input.item.json, category } };\n"
+      },
+      "id": "ee1d8a81-5867-41da-926c-88666c02d3d9",
+      "name": "Auto-Categorization",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2864,
+        -464
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Workflow Configuration').first().json.googleSheetsDocId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Workflow Configuration').first().json.googleSheetsLogSheet }}"
+        },
+        "columns": {
+          "value": {
+            "userId": "={{ $json.userId }}",
+            "channel": "={{ $json.channel }}",
+            "message": "={{ $json.message }}",
+            "category": "={{ $json.category }}",
+            "sentiment": "={{ $json.sentiment }}",
+            "timestamp": "={{ $json.timestamp }}",
+            "aiResponse": "={{ $json.aiResponse }}",
+            "confidence": "={{ $json.confidence }}"
+          },
+          "mappingMode": "defineBelow"
+        },
+        "options": {}
+      },
+      "id": "100a0b4d-e54c-4fe3-8357-8955f7c48cf7",
+      "name": "Log Conversation to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        3056,
+        -464
+      ],
+      "typeVersion": 4.7
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "id": "3dc91ae3-2387-400e-a60b-3c9044ca3129",
+      "name": "Weekly Maintenance Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        -256,
+        848
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Workflow Configuration').first().json.googleSheetsDocId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Workflow Configuration').first().json.googleSheetsMetricsSheet }}"
+        },
+        "options": {}
+      },
+      "id": "706eb770-4fe4-4581-a946-b8e23230ec94",
+      "name": "Fetch Weekly Metrics",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        -80,
+        848
+      ],
+      "typeVersion": 4.7
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Workflow Configuration').first().json.supabaseTable }}"
+        },
+        "options": {}
+      },
+      "id": "36cff56b-13c6-4201-adc1-9ee8eb9f245a",
+      "name": "Supabase Vector Insert",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "position": [
+        480,
+        848
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "model": "={{ $('Workflow Configuration').first().json.embeddingModel }}",
+        "options": {}
+      },
+      "id": "e752988e-544b-4656-b0ce-81f5e3606c48",
+      "name": "OpenAI Embeddings (Insert)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "position": [
+        320,
+        1120
+      ],
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {},
+      "id": "4f5d9374-5ef2-4b30-bfe8-f9c83d122136",
+      "name": "Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "position": [
+        -48,
+        464
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "jsCode": "const sessionId = $input.item.json.userId ?? 'default';\n\nconst conversationHistory = Array.isArray($input.item.json.conversationHistory)\n  ? $input.item.json.conversationHistory\n  : [];\n\nreturn {\n  json: {\n    ...$input.item.json,\n    sessionId,\n    conversationHistory,\n    isNewConversation: conversationHistory.length === 0\n  }\n};\n"
+      },
+      "id": "64acaf36-d0c8-4e95-951f-3edd48dc3f4f",
+      "name": "Conversation History Manager",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        -656,
+        -160
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "id-1",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.isNewConversation }}",
+              "rightValue": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "746ef3ce-b10c-4942-8e9e-892cc59ea2ee",
+      "name": "New vs Existing Conversation",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        -480,
+        -160
+      ],
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "leftValue": "",
+            "caseSensitive": false,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "id-1",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              },
+              "leftValue": "={{ $json.message }}",
+              "rightValue": "agent"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "30298ba8-5aaf-47a9-9858-d0cf7e2b71e0",
+      "name": "Human Takeover Detection",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1808,
+        -64
+      ],
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "description": "={{ 'Conversation log: ' + $json.category + ' - ' + $json.message.substring(0, 100) }}",
+        "additionalFields": {
+          "subject": "={{ 'Log: ' + $json.channel + ' - ' + $json.userId }}"
+        }
+      },
+      "id": "6e3db94f-1b38-4fd3-bb69-c96476ce158d",
+      "name": "Log Conversation to Zendesk",
+      "type": "n8n-nodes-base.zendesk",
+      "position": [
+        3280,
+        -464
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Workflow Configuration').first().json.slackWeeklySummaryChannelId }}"
+        },
+        "text": "={{ '📊 Weekly Support Summary\nTotal conversations: ' + $json.totalCount + '\nAvg confidence: ' + $json.avgConfidence + '\nEscalations: ' + $json.escalations }}",
+        "otherOptions": {}
+      },
+      "id": "32cf4c5f-0a5f-4020-9964-901effec1772",
+      "name": "Send Weekly Summary",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        832,
+        848
+      ],
+      "webhookId": "65f00275-f796-4e5d-ba8c-275a5ed6e694",
+      "typeVersion": 2.3
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "leftValue": "",
+            "caseSensitive": false,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "id-1",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              },
+              "leftValue": "={{ $json.message }}",
+              "rightValue": "speak to human"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "316533c3-38e0-41f5-abf2-decc5575c243",
+      "name": "Check Message Scope",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1488,
+        -48
+      ],
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "id": "387c0adb-123b-484b-8e76-184e34614312",
+      "name": "Document Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "position": [
+        448,
+        1120
+      ],
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "0bc1dd98-226d-44a6-8173-ae69f3aaeb55",
+      "name": "Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "position": [
+        528,
+        1328
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.chatInput || $json.message }}",
+        "options": {
+          "systemMessage": "You are a helpful customer support AI assistant. Use the available knowledge base to answer customer questions accurately. If you cannot find relevant information, acknowledge this and suggest escalation to a human agent. Always be professional, empathetic, and concise."
+        }
+      },
+      "id": "2299e9cb-0c80-47d9-a211-dee23ba24f98",
+      "name": "RAG Support Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        -64,
+        240
+      ],
+      "typeVersion": 3
+    },
+    {
+      "parameters": {
+        "jsCode": "// Fetch conversation history from memory store based on userId\nconst userId = $input.item.json.userId || 'default';\nconst sessionId = $input.item.json.sessionId || userId;\n\n// In a real implementation, this would query Supabase or a memory store\n// For now, we'll simulate fetching history from the workflow context\nconst conversationHistory = $input.item.json.conversationHistory || [];\n\n// Add current message to history\nconst currentMessage = {\n  role: 'user',\n  content: $input.item.json.message,\n  timestamp: $input.item.json.timestamp || new Date().toISOString()\n};\n\nconst updatedHistory = [...conversationHistory, currentMessage];\n\n// Keep only last 10 messages to avoid context overflow\nconst recentHistory = updatedHistory.slice(-10);\n\nreturn {\n  json: {\n    ...$input.item.json,\n    conversationHistory: recentHistory,\n    historyCount: recentHistory.length,\n    sessionId\n  }\n};"
+      },
+      "id": "a0b1252e-8a64-4f96-82c3-78ea9b6c483c",
+      "name": "Fetch Conversation History",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        -192,
+        -368
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "9a05dd4f-429c-450f-b54c-5d0a3bc22464",
+      "name": "Merge History with Query",
+      "type": "n8n-nodes-base.merge",
+      "position": [
+        -192,
+        -128
+      ],
+      "typeVersion": 3
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "response",
+              "type": "string",
+              "value": "={{ $json.aiResponse }}"
+            },
+            {
+              "id": "id-2",
+              "name": "status",
+              "type": "string",
+              "value": "success"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ad5a49d9-bf4e-4b34-b09b-e07363017000",
+      "name": "Format Webhook Response",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        2352,
+        -288
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.aiResponse }}"
+            },
+            {
+              "id": "id-2",
+              "name": "to",
+              "type": "string",
+              "value": "={{ $json.userId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6098bb7c-5057-43a2-8047-ec0ab1a96255",
+      "name": "Format WhatsApp Response",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        2352,
+        -80
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "content",
+              "type": "string",
+              "value": "={{ $json.aiResponse }}"
+            },
+            {
+              "id": "id-2",
+              "name": "channel_id",
+              "type": "string",
+              "value": "={{ $json.channelId }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "6ce8b42a-8464-447b-8c87-4e85c03101ee",
+      "name": "Format Discord Response",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        2352,
+        128
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "text",
+              "type": "string",
+              "value": "={{ $json.aiResponse }}"
+            },
+            {
+              "id": "id-2",
+              "name": "channel",
+              "type": "string",
+              "value": "={{ $json.event?.channel }}"
+            },
+            {
+              "id": "id-3",
+              "name": "thread_ts",
+              "type": "string",
+              "value": "={{ $json.event?.ts }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "83e445cd-ea13-4703-a306-7f05c5675696",
+      "name": "Format Slack Response",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        2352,
+        336
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {},
+      "id": "db0ebf59-a447-4f5d-ab75-90f538d238f4",
+      "name": "End Workflow",
+      "type": "n8n-nodes-base.noOp",
+      "position": [
+        2688,
+        -80
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "pageContent",
+              "type": "string",
+              "value": "=Weekly metrics summary: {{ JSON.stringify($json) }}"
+            },
+            {
+              "id": "id-2",
+              "name": "metadata",
+              "type": "object",
+              "value": "={ \"source\": \"weekly_metrics\", \"timestamp\": $now }"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "814139ff-8577-4881-846a-08c658207f71",
+      "name": "Prepare Metrics for Vector Insert",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        208,
+        736
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "content": "## How it works\nThis workflow is a multi-channel customer support AI system powered by RAG (Retrieval Augmented Generation). It ingests inbound messages from multiple sources (Email, Live Chat webhook, WhatsApp, Slack mentions, Discord webhook), normalizes them into a single schema, and manages per-user conversation continuity.\n\nFor each incoming message, it optionally loads recent conversation history, preprocesses the query, and routes it through a RAG Support Agent that generates an answer grounded in the product documentation. The workflow then performs sentiment classification and computes a confidence score for the generated response. Based on confidence and sentiment, it either sends an automated response back through the original channel, or escalates the case to human support.\n\nWhen escalation is needed, an AI escalation reasoning step produces a concise justification, a ticket object is prepared, business hours are checked, and a Zendesk ticket is created or updated. The support team is alerted in Slack with relevant context. For non-escalated cases, responses are formatted per channel, delivered, and the conversation is automatically categorized and logged to Google Sheets and Zendesk for audit and analytics.\n\nIn addition, a weekly maintenance job pulls metrics from Google Sheets, prepares them for vector storage, embeds and inserts them into Supabase (vector store) to improve retrieval quality over time, and posts a weekly summary in Slack.\n\n## Setup steps\n1. Populate environment variables used in **Workflow Configuration** (Slack channels, Sheets IDs, Supabase table, models, support email).\n2. Connect credentials for Email (IMAP + SMTP/send), WhatsApp, Slack, Zendesk, Google Sheets, Supabase, and OpenAI.\n3. Validate normalization fields across channels (userId/message/channel) and test both “auto-response” and “escalation” paths.\n4. Confirm the weekly vector insert pipeline (Document Loader/Text Splitter/Embeddings/Supabase) runs end-to-end.",
+        "height": 592,
+        "width": 960
+      },
+      "id": "53fe1465-d6cf-49f3-b9a6-eda95f806ae7",
+      "name": "Sticky Note12",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1440,
+        640
+      ],
+      "typeVersion": 1
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "If": {
+      "main": [
+        [
+          {
+            "node": "cleanAnswer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Pre-approved Template Message to Reopen the Conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Date & Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Date & Time": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cleanAnswer": {
+      "main": [
+        [
+          {
+            "node": "Send AI Agent's Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "24-hour window check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Prompt": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "company's knowledge": {
+      "main": [
+        [
+          {
+            "node": "Prepare Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "24-hour window check": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "when message received": {
+      "main": [
+        [
+          {
+            "node": "company's knowledge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "RAG Support Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Document Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Channel Router": {
+      "main": [
+        [
+          {
+            "node": "Format Email Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format WhatsApp Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Discord Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Slack Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Sentiment": {
+      "main": [
+        [
+          {
+            "node": "Check Message Scope",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalation Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Supabase Vector Insert",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preprocess Query": {
+      "main": [
+        [
+          {
+            "node": "RAG Support Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email Reply": {
+      "main": [
+        [
+          {
+            "node": "Auto-Categorization",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Payload": {
+      "main": [
+        [
+          {
+            "node": "Conversation History Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RAG Support Agent": {
+      "main": [
+        [
+          {
+            "node": "Sentiment Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confidence Scoring": {
+      "main": [
+        [
+          {
+            "node": "Check Confidence Threshold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalation Needed?": {
+      "main": [
+        [
+          {
+            "node": "Escalation Reasoning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sentiment Analysis": {
+      "main": [
+        [
+          {
+            "node": "Confidence Scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auto-Categorization": {
+      "main": [
+        [
+          {
+            "node": "Log Conversation to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Message Scope": {
+      "main": [
+        [
+          {
+            "node": "Human Takeover Detection",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalation Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Business Hours Check": {
+      "main": [
+        [
+          {
+            "node": "Create Zendesk Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Zendesk Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Trigger (IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalation Reasoning": {
+      "main": [
+        [
+          {
+            "node": "Prepare Ticket Object",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Weekly Metrics": {
+      "main": [
+        [
+          {
+            "node": "Supabase Vector Insert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Metrics for Vector Insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Zendesk Ticket": {
+      "main": [
+        [
+          {
+            "node": "Escalation Alert to Support Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Email Response": {
+      "main": [
+        [
+          {
+            "node": "Send Email Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Slack Response": {
+      "main": [
+        [
+          {
+            "node": "End Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Ticket Object": {
+      "main": [
+        [
+          {
+            "node": "Business Hours Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Zendesk Ticket": {
+      "main": [
+        [
+          {
+            "node": "Escalation Alert to Support Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Insert": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Configuration": {
+      "main": [
+        [
+          {
+            "node": "Normalize Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discord Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Discord Response": {
+      "main": [
+        [
+          {
+            "node": "End Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Webhook Response": {
+      "main": [
+        [
+          {
+            "node": "End Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (RAG)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "RAG Support Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format WhatsApp Response": {
+      "main": [
+        [
+          {
+            "node": "End Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Human Takeover Detection": {
+      "main": [
+        [
+          {
+            "node": "Channel Router",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalation Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge History with Query": {
+      "main": [
+        [
+          {
+            "node": "Preprocess Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack Trigger (Mentions)": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Confidence Threshold": {
+      "main": [
+        [
+          {
+            "node": "Check Sentiment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalation Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Conversation History": {
+      "main": [
+        [
+          {
+            "node": "Merge History with Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Conversation to Sheets": {
+      "main": [
+        [
+          {
+            "node": "Log Conversation to Zendesk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Embeddings (Insert)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Insert",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger (Live Chat)": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Maintenance Schedule": {
+      "main": [
+        [
+          {
+            "node": "Fetch Weekly Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversation History Manager": {
+      "main": [
+        [
+          {
+            "node": "New vs Existing Conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New vs Existing Conversation": {
+      "main": [
+        [
+          {
+            "node": "Preprocess Query",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Conversation History",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge History with Query",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (Sentiment)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Sentiment Analysis",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (Escalation)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Escalation Reasoning",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Metrics for Vector Insert": {
+      "main": [
+        [
+          {
+            "node": "Supabase Vector Insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cde571aa-fd5f-473c-b6a9-18a613909bef",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "50918ee0be4fd9ad8edd59da0eb4c4a6502c186d6a425a1cf635ba824838446e"
+  },
+  "id": "I8SrQJVWOgubVrXp",
+  "tags": []
+}
